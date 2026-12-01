@@ -77,6 +77,9 @@ PROMPTS_DIR = APP_DIR / "prompts"
 ADVANCED_PROMPT_SOURCE = (
     "https://docs.google.com/document/d/1A-ycuuiAaKIoEsBQ6a2mb_c7Piob45fbZ1mr4spz7oo/edit?tab=t.0"
 )
+ADVANCED_PROMPT_2_SOURCE = (
+    "https://docs.google.com/document/d/1N5nvTJipZJyHJGQhwoqq40lgib-9R2jzxqM9e9uwj44/edit"
+)
 
 LANGUAGES = ["Russian"]
 
@@ -439,6 +442,9 @@ def resolve_prompt(prompt_mode: str, language: str, prompt_doc_url: str, custom_
         # edits to that doc take effect without a redeploy (cached 5 min).
         prompt_text = fetch_public_google_doc_text(ADVANCED_PROMPT_SOURCE)
         return prompt_text.replace("$LANGUAGE", language)
+    if prompt_mode == "Advanced (Yury 2)":
+        prompt_text = fetch_public_google_doc_text(ADVANCED_PROMPT_2_SOURCE)
+        return prompt_text.replace("$LANGUAGE", language)
     if prompt_mode == "Advanced (Nastya)":
         prompt_text = load_bundled_prompt("advanced_nastya.md")
         return prompt_text.replace("$LANGUAGE", language)
@@ -671,6 +677,7 @@ prompt_mode = st.radio(
     [
         "Simple prompt",
         "Advanced (Yury)",
+        "Advanced (Yury 2)",
         "Advanced (Nastya)",
         "Custom (Google Doc)",
         "Custom (Paste)",
