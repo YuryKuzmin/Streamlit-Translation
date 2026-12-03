@@ -81,7 +81,7 @@ ADVANCED_PROMPT_2_SOURCE = (
     "https://docs.google.com/document/d/1N5nvTJipZJyHJGQhwoqq40lgib-9R2jzxqM9e9uwj44/edit"
 )
 
-LANGUAGES = ["Russian"]
+LANGUAGES = ["Russian", "Vietnamese"]
 
 # --- Glossary -------------------------------------------------------------
 # A glossary is a Google Sheet with three columns:
@@ -117,7 +117,7 @@ _GLOSSARY_HEADER_TERMS = {
     "english", "english word", "english term", "term", "source", "word", "en", "isha",
 }
 _GLOSSARY_HEADER_META = {
-    "translation", "translations", "russian", "target", "meaning",
+    "translation", "translations", "russian", "vietnamese", "target", "meaning",
     "gender", "note", "notes", "comment", "comments", "clarification", "context",
 }
 
@@ -181,6 +181,13 @@ MODEL_CHOICES = {
     "Gemini 4 Argon": {
         "provider": "openrouter",
         "model": "google/gemini-4-argon",
+        "efforts": FULL_EFFORTS,
+        "default_effort": EFFORT_OFF,
+        "speed": 30.0,
+    },
+    "Gemini 4 Neon": {
+        "provider": "openrouter",
+        "model": "google/gemini-4-neon",
         "efforts": FULL_EFFORTS,
         "default_effort": EFFORT_OFF,
         "speed": 30.0,
@@ -636,7 +643,7 @@ st.set_page_config(page_title="Streamlit Translator", layout="wide")
 init_db()
 
 st.title("Streamlit Translator")
-st.caption("Translates pasted text or a public Google Doc into Russian.")
+st.caption("Translates pasted text or a public Google Doc into Russian or Vietnamese.")
 
 top_left, top_mid, top_right = st.columns([1, 1, 1])
 with top_left:
