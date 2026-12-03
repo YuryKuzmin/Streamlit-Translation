@@ -13,6 +13,8 @@ Secrets expected (Streamlit secrets or environment variables):
   OPENAI_API_KEY
   ANTHROPIC_API_KEY
   OPENROUTER_API_KEY
+  LITELLM_API_KEY
+  LITELLM_BASE_URL   (the LiteLLM gateway's address)
   APP_PASSWORD   (login now uses this single password; APP_USERNAME is no longer read)
 """
 
@@ -192,9 +194,10 @@ MODEL_CHOICES = {
         "default_effort": EFFORT_OFF,
         "speed": 30.0,
     },
+    # Served by the organization's LiteLLM gateway rather than OpenRouter.
     "Gemini 3.8 Flash": {
-        "provider": "openrouter",
-        "model": "google/gemini-3.8-flash",
+        "provider": "litellm",
+        "model": "vertex_ai/gemini-3.8-flash",
         "efforts": FULL_EFFORTS,
         "default_effort": EFFORT_OFF,
         "speed": 60.0,
@@ -613,6 +616,40 @@ def call_model(
 
         return output_text.strip(), input_tokens, output_tokens
 
+    if provider == "litellm":
+        from openai import OpenAI  # type: ignore
+        base_url = st.secrets.get("LITELLM_BASE_URL") or os.getenv("LITELLM_BASE_URL")
+        if not base_url:
+            raise RuntimeError("Missing LITELLM_BASE_URL.")
+        client = OpenAI(api_key=api_key, base_url=base_url.rstrip("/") + "/v1")
+
+        # LiteLLM translates reasoning_effort into the model's own thinking
+        # setting; "disable" is its value for no thinking.
+        if effort == EFFORT_OFF:
+            reasoning_effort = "disable"
+        else:
+            reasoning_effort = api_effort
+
+        response = client.chat.completions.create(
+            model=model,
+            messages=[
+                {"role": "system", "content": prompt},
+                {"role": "user", "content": user_text},
+            ],
+            max_tokens=MAX_OUTPUT_LIMIT,
+            extra_body={"reasoning_effort": reasoning_effort} if reasoning_effort else None,
+        )
+
+        output_text = (response.choices[0].message.content or "") if response.choices else ""
+        usage = getattr(response, "usage", None)
+        input_tokens = int(getattr(usage, "prompt_tokens", 0) or 0)
+        output_tokens = int(getattr(usage, "completion_tokens", 0) or 0)
+
+        if not input_tokens: input_tokens = get_token_count_fallback(prompt + "\n" + user_text)
+        if not output_tokens: output_tokens = get_token_count_fallback(output_text)
+
+        return output_text.strip(), input_tokens, output_tokens
+
     raise ValueError(f"Unsupported provider: {provider}")
 
 
@@ -847,7 +884,13 @@ if st.session_state.is_translating:
             anthropic_key = st.secrets.get("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_API_KEY")
             openai_key = st.secrets.get("OPENAI_API_KEY") or os.getenv("OPENAI_API_KEY")
             openrouter_key = st.secrets.get("OPENROUTER_API_KEY") or os.getenv("OPENROUTER_API_KEY")
-            api_keys = {"anthropic": anthropic_key, "openai": openai_key, "openrouter": openrouter_key}
+            litellm_key = st.secrets.get("LITELLM_API_KEY") or os.getenv("LITELLM_API_KEY")
+            api_keys = {
+                "anthropic": anthropic_key,
+                "openai": openai_key,
+                "openrouter": openrouter_key,
+                "litellm": litellm_key,
+            }
 
             # Base throughput comes from the model registry; deeper reasoning
             # slows the wall clock, so scale by the selected effort.
