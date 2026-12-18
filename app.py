@@ -20,8 +20,8 @@ Secrets expected (Streamlit secrets or environment variables):
                  unset, gives the language-team edition
 
 One codebase, two Streamlit apps. Each app has its own Secrets, so each gets its
-own APP_PASSWORD. The regions edition has no Gemini models, defaults to Sonnet,
-offers Opus at Low effort only, and hides the Advanced prompts.
+own APP_PASSWORD. The regions edition has no Gemini models, offers Opus at Low
+effort only, and hides the Advanced prompts.
 """
 
 from __future__ import annotations
@@ -224,7 +224,7 @@ MODEL_CHOICES = {
 DEFAULT_MODEL = "Claude Opus 5.5"
 
 if IS_REGIONS:
-    # Regions edition: no Gemini, Sonnet first and selected by default, and the
+    # Regions edition: no Gemini, and the
     # big models (Opus, Sol) capped at Low effort to keep their cost down.
     MODEL_CHOICES = {
         label: dict(info)
@@ -233,11 +233,6 @@ if IS_REGIONS:
     }
     MODEL_CHOICES["Claude Opus 5.5"]["efforts"] = ["Low"]
     MODEL_CHOICES["GPT 6.2 Sol"]["efforts"] = [EFFORT_OFF, "Low"]
-    DEFAULT_MODEL = "Claude Sonnet 5.5"
-    MODEL_CHOICES = {
-        DEFAULT_MODEL: MODEL_CHOICES[DEFAULT_MODEL],
-        **{k: v for k, v in MODEL_CHOICES.items() if k != DEFAULT_MODEL},
-    }
 
 # Rough throughput multipliers for the ETA only — higher effort means more thinking
 # tokens and a slower wall clock. These are heuristics, like the base speeds.
