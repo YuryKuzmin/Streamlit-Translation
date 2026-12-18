@@ -120,6 +120,11 @@ GLOSSARY_CUSTOM = "Custom glossary"
 TEAM_GLOSSARY_SOURCE = (
     "https://docs.google.com/spreadsheets/d/1DE994NrkCdqQ9MODykrFhJ5QlK_jwv_BIkEZDm4P9vE/edit"
 )
+if IS_REGIONS:
+    # Regions use their own glossary, "Non-SG glossary (Russian)".
+    TEAM_GLOSSARY_SOURCE = (
+        "https://docs.google.com/spreadsheets/d/1BdPh3VD5-DJv0LHFwFFeKHmY4DmXDLWtOc6dKD-_-rE/edit"
+    )
 
 GLOSSARY_FORMAT_HELP = (
     "A Google Sheet with three columns - A: the English term, B: its translation, "
