@@ -15,13 +15,11 @@ Secrets expected (Streamlit secrets or environment variables):
   OPENROUTER_API_KEY
   LITELLM_API_KEY
   LITELLM_BASE_URL   (the LiteLLM gateway's address)
-  APP_PASSWORD   (login now uses this single password; APP_USERNAME is no longer read)
-  APP_EDITION    (optional) "regions" for the regions edition; anything else, or
-                 unset, gives the language-team edition
+  APP_PASSWORD      (logs in to the language-team edition)
+  REGIONS_PASSWORD  (logs in to the regions edition)
 
-One codebase, two Streamlit apps. Each app has its own Secrets, so each gets its
-own APP_PASSWORD. The regions edition has no Gemini models, offers Opus at Low
-effort only, and hides the Advanced prompts.
+The password entered decides the edition. The regions edition has no Gemini
+models, offers Opus at Low and Sol at Off/Low only, and hides the Advanced prompts.
 """
 
 from __future__ import annotations
@@ -41,17 +39,6 @@ from typing import Optional, Tuple
 import requests
 import streamlit as st
 
-
-def _read_edition() -> str:
-    try:
-        value = st.secrets.get("APP_EDITION")
-    except Exception:
-        # No secrets file at all (local run without .streamlit/secrets.toml).
-        value = None
-    return str(value or os.getenv("APP_EDITION") or "").strip().lower()
-
-
-IS_REGIONS = _read_edition() == "regions"
 
 def check_password():
     if "authenticated" not in st.session_state:
@@ -74,8 +61,16 @@ def check_password():
         # Coerce the secret to str (a purely numeric value is parsed as an int)
         # and strip surrounding whitespace, which password managers, autofill,
         # and copy-paste frequently append.
-        expected = str(st.secrets["APP_PASSWORD"]).strip()
-        if password.strip() == expected:
+        entered = password.strip()
+        team_password = str(st.secrets.get("APP_PASSWORD") or "").strip()
+        regions_password = str(st.secrets.get("REGIONS_PASSWORD") or "").strip()
+        if team_password and entered == team_password:
+            st.session_state.edition = "team"
+        elif regions_password and entered == regions_password:
+            st.session_state.edition = "regions"
+        else:
+            st.session_state.edition = None
+        if st.session_state.edition:
             st.session_state.authenticated = True
             st.rerun()
         else:
@@ -86,6 +81,8 @@ def check_password():
 
 if not check_password():
     st.stop()
+
+IS_REGIONS = st.session_state.get("edition") == "regions"
 
 
 APP_DIR = Path(__file__).resolve().parent
