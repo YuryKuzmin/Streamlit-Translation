@@ -16,6 +16,12 @@ Secrets expected (Streamlit secrets or environment variables):
   LITELLM_API_KEY
   LITELLM_BASE_URL   (the LiteLLM gateway's address)
   APP_PASSWORD   (login now uses this single password; APP_USERNAME is no longer read)
+  APP_EDITION    (optional) "regions" for the regions edition; anything else, or
+                 unset, gives the language-team edition
+
+One codebase, two Streamlit apps. Each app has its own Secrets, so each gets its
+own APP_PASSWORD. The regions edition has no Gemini models, defaults to Sonnet,
+offers Opus at Low effort only, and hides the Advanced prompts.
 """
 
 from __future__ import annotations
@@ -35,6 +41,17 @@ from typing import Optional, Tuple
 import requests
 import streamlit as st
 
+
+def _read_edition() -> str:
+    try:
+        value = st.secrets.get("APP_EDITION")
+    except Exception:
+        # No secrets file at all (local run without .streamlit/secrets.toml).
+        value = None
+    return str(value or os.getenv("APP_EDITION") or "").strip().lower()
+
+
+IS_REGIONS = _read_edition() == "regions"
 
 def check_password():
     if "authenticated" not in st.session_state:
@@ -203,6 +220,24 @@ MODEL_CHOICES = {
         "speed": 60.0,
     },
 }
+
+DEFAULT_MODEL = "Claude Opus 5.5"
+
+if IS_REGIONS:
+    # Regions edition: no Gemini, Sonnet first and selected by default, and the
+    # big models (Opus, Sol) capped at Low effort to keep their cost down.
+    MODEL_CHOICES = {
+        label: dict(info)
+        for label, info in MODEL_CHOICES.items()
+        if not label.startswith("Gemini")
+    }
+    MODEL_CHOICES["Claude Opus 5.5"]["efforts"] = ["Low"]
+    MODEL_CHOICES["GPT 6.2 Sol"]["efforts"] = [EFFORT_OFF, "Low"]
+    DEFAULT_MODEL = "Claude Sonnet 5.5"
+    MODEL_CHOICES = {
+        DEFAULT_MODEL: MODEL_CHOICES[DEFAULT_MODEL],
+        **{k: v for k, v in MODEL_CHOICES.items() if k != DEFAULT_MODEL},
+    }
 
 # Rough throughput multipliers for the ETA only — higher effort means more thinking
 # tokens and a slower wall clock. These are heuristics, like the base speeds.
@@ -676,17 +711,19 @@ class TranslationThread(threading.Thread):
 
 
 # --- Main UI ---
-st.set_page_config(page_title="Streamlit Translator", layout="wide")
+APP_TITLE = "Streamlit Translator (Regions)" if IS_REGIONS else "Streamlit Translator"
+st.set_page_config(page_title=APP_TITLE, layout="wide")
 init_db()
 
-st.title("Streamlit Translator")
+st.title(APP_TITLE)
 st.caption("Translates pasted text or a public Google Doc into Russian or Vietnamese.")
 
 top_left, top_mid, top_right = st.columns([1, 1, 1])
 with top_left:
     language = st.selectbox("Select language", LANGUAGES, index=0)
 with top_mid:
-    model_label = st.selectbox("Select model", list(MODEL_CHOICES.keys()), index=0)
+    model_labels = list(MODEL_CHOICES.keys())
+    model_label = st.selectbox("Select model", model_labels, index=model_labels.index(DEFAULT_MODEL))
 
 model_info = MODEL_CHOICES[model_label]
 
@@ -716,18 +753,19 @@ with top_right:
 
 st.divider()
 
-prompt_mode = st.radio(
-    "Prompt selection",
-    [
-        "Simple prompt",
-        "Advanced (Yury)",
-        "Advanced (Yury 2)",
-        "Advanced (Nastya)",
-        "Custom (Google Doc)",
-        "Custom (Paste)",
-    ],
-    horizontal=True,
-)
+PROMPT_MODES = [
+    "Simple prompt",
+    "Advanced (Yury)",
+    "Advanced (Yury 2)",
+    "Advanced (Nastya)",
+    "Custom (Google Doc)",
+    "Custom (Paste)",
+]
+if IS_REGIONS:
+    # The Advanced prompts are the language teams' own; regions don't get them.
+    PROMPT_MODES = [m for m in PROMPT_MODES if not m.startswith("Advanced")]
+
+prompt_mode = st.radio("Prompt selection", PROMPT_MODES, horizontal=True)
 
 prompt_doc_url = ""
 custom_prompt = ""
