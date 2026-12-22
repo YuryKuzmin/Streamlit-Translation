@@ -157,15 +157,15 @@ EFFORT_API_VALUE = {
 # being a separate toggle, keeping thinking a single control.
 FULL_EFFORTS = [EFFORT_OFF, "Low", "Medium", "High"]
 
-# For models whose thinking cannot be turned off. Claude Opus 5.5 has adaptive
-# thinking permanently on: thinking:{"type":"disabled"} returns a 400 at *every*
-# effort level, so offering "Off" for it would fail on every run.
+# For models whose thinking cannot be turned off. Claude Opus 5.6 and Sonnet 5.6
+# have adaptive thinking permanently on: both "disabled" and "between_tools" return
+# a 400 at *every* effort level, so offering "Off" would fail on every run.
 EFFORTS_ALWAYS_THINKING = ["Low", "Medium", "High"]
 
 MODEL_CHOICES = {
-    "Claude Opus 5.5": {
+    "Claude Opus 5.6": {
         "provider": "anthropic",
-        "model": "claude-opus-5-5",
+        "model": "claude-opus-5-6",
         "efforts": EFFORTS_ALWAYS_THINKING,
         # Thinking can't be switched off here, so "Low" is the closest thing to
         # this app's Off-by-default preference. The model's own API default is
@@ -173,14 +173,11 @@ MODEL_CHOICES = {
         "default_effort": "Low",
         "speed": 15.0,
     },
-    "Claude Sonnet 5.5": {
+    "Claude Sonnet 5.6": {
         "provider": "anthropic",
-        "model": "claude-sonnet-5-5",
-        # Sonnet 5.5 rejects {"type": "disabled"}; this is its way of saying "no
-        # thinking". It only thinks between tool calls, and this app uses no tools.
-        "thinking_off": "between_tools",
-        "efforts": FULL_EFFORTS,
-        "default_effort": EFFORT_OFF,
+        "model": "claude-sonnet-5-6",
+        "efforts": EFFORTS_ALWAYS_THINKING,
+        "default_effort": "Low",
         "speed": 45.0,
     },
     "GPT 6.2 Sol": {
@@ -223,7 +220,7 @@ MODEL_CHOICES = {
     },
 }
 
-DEFAULT_MODEL = "Claude Opus 5.5"
+DEFAULT_MODEL = "Claude Opus 5.6"
 
 if IS_REGIONS:
     # Regions edition: no Gemini, and the
@@ -233,7 +230,7 @@ if IS_REGIONS:
         for label, info in MODEL_CHOICES.items()
         if not label.startswith("Gemini")
     }
-    MODEL_CHOICES["Claude Opus 5.5"]["efforts"] = ["Low"]
+    MODEL_CHOICES["Claude Opus 5.6"]["efforts"] = ["Low"]
     MODEL_CHOICES["GPT 6.2 Sol"]["efforts"] = [EFFORT_OFF, "Low"]
 
 # Rough throughput multipliers for the ETA only — higher effort means more thinking
@@ -549,13 +546,8 @@ def call_model(
         # Thinking blocks are filtered out of output_text below, so reasoning never
         # leaks into the translation itself.
         request_kwargs = {}
-        if effort == EFFORT_OFF:
-            off_type = next(
-                (m.get("thinking_off") for m in MODEL_CHOICES.values() if m["model"] == model),
-                None,
-            ) or "disabled"
-            request_kwargs["thinking"] = {"type": off_type}
-        elif api_effort:
+        # No "Off" case: the Claude models listed here can't turn thinking off.
+        if api_effort:
             request_kwargs["thinking"] = {"type": "adaptive"}
             request_kwargs["output_config"] = {"effort": api_effort}
 
@@ -736,7 +728,7 @@ with top_right:
             index=available_efforts.index(model_info["default_effort"]),
             key=f"effort_{model_label}",
             help="Higher levels think longer before translating: better on nuanced "
-                 "passages, but slower and more tokens. 'Off' skips thinking entirely.",
+                 "passages, but slower and more tokens. 'Off', where offered, skips thinking entirely.",
         )
     else:
         st.selectbox(
